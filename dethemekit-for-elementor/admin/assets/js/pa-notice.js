@@ -14,7 +14,8 @@
                 type: 'POST',
                 data: {
                     action: 'pa_reset_admin_notice',
-                    notice: $noticeWrap.data('notice')
+                    notice: $noticeWrap.data('notice'),
+                    nonce: (window.dethemekitNotice || {}).nonce
                 }
             });
 
@@ -34,7 +35,8 @@
                 type: 'POST',
                 data: {
                     action: 'pa_dismiss_admin_notice',
-                    notice: noticeID
+                    notice: noticeID,
+                    nonce: (window.dethemekitNotice || {}).nonce
                 },
                 success: function (res) {
                     console.log(res);

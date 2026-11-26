@@ -3,11 +3,11 @@
  * Plugin Name:         DethemeKit for Elementor
  * Plugin URI:          https://vastthemes.com
  * Description:         Detheme Widgets for elementor.
- * Version:             2.1.10
+ * Version:             2.1.12
  * Author:              deTheme
  * Author URI:          https://detheme.com
  * Requires at least:   5.2
- * Tested up to:        6.7
+ * Tested up to:        7.1
  *
  * License:           GPL-2.0+
  * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
@@ -19,13 +19,13 @@
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 // Define Constants
-define('DETHEMEKIT_ADDONS_VERSION', '2.1.10');
+define('DETHEMEKIT_ADDONS_VERSION', '2.1.12');
 define('DETHEMEKIT_ADDONS_URL', plugins_url( '/', __FILE__ ) );
 define('DETHEMEKIT_ADDONS_PATH', plugin_dir_path( __FILE__ ) );
 define('DETHEMEKIT_ADDONS_FILE', __FILE__);
 define('DETHEMEKIT_ADDONS_BASENAME', plugin_basename( DETHEMEKIT_ADDONS_FILE ) );
 define('DETHEMEKIT_ADDONS_DIR_URL', plugin_dir_url( __FILE__ ));
-define('DETHEMEKIT_ADDONS_STABLE_VERSION', '2.1.10');
+define('DETHEMEKIT_ADDONS_STABLE_VERSION', '2.1.12');
 
 define('DETHEMEKIT_ADDONS_DIR', __DIR__);
 define('DETHEMEKIT_ADDONS_DIRNAME', dirname(DETHEMEKIT_ADDONS_BASENAME));

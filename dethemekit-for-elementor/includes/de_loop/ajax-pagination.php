@@ -26,12 +26,17 @@ class dtk_Ajax_Load {
           else $args = json_decode( stripslashes( $_POST['ecs_ajax_settings'] ), true );
     }
 
-    $this->post_id = $args['post_id'];
-    $this->current_page = $args['current_page'] + 1;
-    $this->widget_id = $args['widget_id'];
-    $this->theme_id = isset($args['theme_id']) ? $args['theme_id'] : $args['post_id'];
-    $this->query = json_decode( stripslashes( $_POST['query'] ), true );
-    if ($this->current_page > $args['max_num_pages']) return;
+    // [Security patch 2026-11-24] Validate and sanitize all request data (unauthenticated endpoint).
+    if ( ! is_array( $args ) || ! isset( $args['post_id'], $args['widget_id'] ) ) return;
+
+    $this->post_id = absint( $args['post_id'] );
+    $this->current_page = absint( isset( $args['current_page'] ) ? $args['current_page'] : 0 ) + 1;
+    $this->widget_id = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $args['widget_id'] );
+    $this->theme_id = ! empty($args['theme_id']) ? absint( $args['theme_id'] ) : $this->post_id;
+    $query = isset( $_POST['query'] ) ? json_decode( stripslashes( $_POST['query'] ), true ) : array();
+    $this->query = self::sanitize_public_query( is_array( $query ) ? $query : array() );
+    if ( ! $this->post_id || '' === $this->widget_id ) return;
+    if ($this->current_page > absint( isset( $args['max_num_pages'] ) ? $args['max_num_pages'] : 0 )) return;
     $this->init_ajax();
 
   }
@@ -399,7 +404,7 @@ class dtk_Ajax_Load {
         return $element;
       } else {
         //echo $element['id']." - ".count($element['elements'])." > ";//print_r($element['elements']);
-        if(count($element['elements'])) { 
+        if(!empty($element['elements']) && is_array($element['elements'])) { // [2.1.12] count() on a missing key is a TypeError on PHP 8
             $element_children=$this->get_element_data($id,$element['elements']);
             if ($element_children) return $element_children ;
         }
@@ -409,10 +414,53 @@ class dtk_Ajax_Load {
     return false;
   }
 
+  /**
+   * [Security patch 2026-11-24] A document may only be rendered for this public endpoint
+   * when it is published and not password protected, or the current user can edit it.
+   */
+  private static function can_render_document( $post_id, $allow_template = false ) {
+    $post = get_post( $post_id );
+    if ( ! $post ) return false;
+    if ( current_user_can( 'edit_post', $post->ID ) ) return true;
+    if ( 'publish' !== $post->post_status || post_password_required( $post ) ) return false;
+    // Theme-builder templates (elementor_library) are not publicly queryable. They are only
+    // accepted as the theme document (theme_id) that holds the loop widget, never as post_id. [2.1.12]
+    if ( 'elementor_library' === $post->post_type ) return $allow_template;
+    return is_post_type_viewable( $post->post_type );
+  }
+
+  /**
+   * [Security patch 2026-11-24] Restrict the client-supplied WP_Query to public, published,
+   * non-password-protected content so it cannot be used to read private data.
+   */
+  private static function sanitize_public_query( $query ) {
+    $public_types = get_post_types( array( 'publicly_queryable' => true ) );
+    $public_types['page'] = 'page';
+    if ( isset( $query['post_type'] ) ) {
+      $requested = array_map( 'sanitize_key', (array) $query['post_type'] );
+      $allowed = array_values( array_intersect( $requested, $public_types ) );
+      $query['post_type'] = $allowed ? $allowed : 'post';
+    }
+    foreach ( array( 'post_status', 'perm', 'has_password', 'post_password', 'suppress_filters', 'fields' ) as $key ) {
+      unset( $query[ $key ] );
+    }
+    $query['post_status'] = 'publish';
+    $query['has_password'] = false;
+    if ( isset( $query['posts_per_page'] ) ) {
+      $query['posts_per_page'] = max( 1, min( 100, (int) $query['posts_per_page'] ) );
+    }
+    return $query;
+  }
+
   public function get_document_data(){
- 
+
     global $wp_query;
-    
+
+    // [Security patch 2026-11-24] Block rendering of private, draft or password-protected documents.
+    if ( ! self::can_render_document( $this->post_id ) || ! self::can_render_document( $this->theme_id, true ) ) {
+      wp_die( '', '', array( 'response' => 403 ) );
+    }
+
 
     $id = $this->widget_id;
 
@@ -423,6 +471,7 @@ class dtk_Ajax_Load {
 
     $this->query['paged'] = $this->current_page; // we need current(next) page to be loaded
     $this->query['post_status'] = 'publish';
+    $this->query['has_password'] = false; // [Security patch 2026-11-24]
 
     $wp_query = new \WP_Query($this->query);
     wp_reset_postdata();//this fixes some issues with some get_the_ID users.
@@ -432,8 +481,15 @@ class dtk_Ajax_Load {
  
 		$document = \Elementor\Plugin::$instance->documents->get_doc_for_frontend( $post_id );
 		$theme_document = \Elementor\Plugin::$instance->documents->get_doc_for_frontend( $theme_id );
-   
-    $data[] = $this->get_element_data($id,$theme_document->get_elements_data());
+    if ( ! $document || ! $theme_document ) { wp_die( '', '', array( 'response' => 404 ) ); } // [Security patch 2026-11-24]
+
+    $element_data = $this->get_element_data($id,$theme_document->get_elements_data());
+    // [2.1.12] Unknown widget_id: stop here instead of passing false to Elementor (fatal TypeError on Elementor 4.4.2+).
+    if ( ! is_array( $element_data ) ) {
+      $wp_query->query_vars = $old_query;
+      wp_die( '', '', array( 'response' => 404 ) );
+    }
+    $data[] = $element_data;
 
 		// Change the current post, so widgets can use `documents->get_current`.
 		\Elementor\Plugin::$instance->documents->switch_to_document( $document );
@@ -444,7 +500,7 @@ class dtk_Ajax_Load {
     echo esc_html( $this->clean_response($content,$id) );
 
     \Elementor\Plugin::$instance->documents->restore_document();
-    $wp_query->query_vars = $query_vars;
+    $wp_query->query_vars = $old_query; // [2.1.12] was undefined $query_vars
 
     die;
   }

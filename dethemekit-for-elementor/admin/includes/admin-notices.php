@@ -287,7 +287,24 @@ class Admin_Notices {
             DETHEMEKIT_ADDONS_VERSION,
             true
         );
-        
+
+        // [Security patch 2026-11-24] Nonce for the notice AJAX actions.
+        wp_localize_script( 'pa-notice', 'dethemekitNotice', array(
+            'nonce' => wp_create_nonce( 'dethemekit-admin-notice' ),
+        ) );
+
+    }
+
+    /**
+     * [Security patch 2026-11-24] Missing authorization fix for the notice AJAX actions.
+     */
+    private function verify_notice_request() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( null, 403 );
+        }
+        if ( ! check_ajax_referer( 'dethemekit-admin-notice', 'nonce', false ) ) {
+            wp_send_json_error( null, 403 );
+        }
     }
     
     /**
@@ -299,7 +316,9 @@ class Admin_Notices {
      * @return void
      */
     public function reset_admin_notice() {
-        
+
+        $this->verify_notice_request();
+
         $key = isset( $_POST['notice'] ) ? $_POST['notice'] : '';
         
         if ( ! empty( $key ) ) {
@@ -327,7 +346,9 @@ class Admin_Notices {
      * @return void
      */
     public function dismiss_admin_notice() {
-        
+
+        $this->verify_notice_request();
+
         $key = isset( $_POST['notice'] ) ? $_POST['notice'] : '';
         
         if ( ! empty( $key ) ) {

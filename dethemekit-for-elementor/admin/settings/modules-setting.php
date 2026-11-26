@@ -783,6 +783,11 @@ class Modules_Settings {
         
         check_ajax_referer( 'pa-elements', 'security' );
 
+        // [Security patch 2026-11-24] Missing authorization: only administrators may change settings.
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( null, 403 );
+        }
+
         if( isset( $_POST['fields'] ) ) {
             parse_str( $_POST['fields'], $settings );
         } else {

@@ -1,9 +1,9 @@
 === DethemeKit for Elementor ===
 Contributors: deTheme
 Requires at least: WordPress 5.2
-Tested up to: WordPress 6.7
-Version: 2.1.10
-Stable tag: 2.1.10
+Tested up to: 7.1
+Version: 2.1.12
+Stable tag: 2.1.12
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Tags: detheme, dethemekit, elementor
@@ -169,6 +169,20 @@ GNU General Public License for more details.
     License URL: https://github.com/ionic-team/ionicons/blob/master/LICENSE
 
 == Changelog ==
+
+= 2.1.12 =
+* Fix: Load More (ecsload) no longer causes a fatal error when the requested widget is not found on the page (TypeError with Elementor 4.4.2 and newer)
+* Fix: Load More no longer causes a fatal error when Elementor element data has no child elements (PHP 8)
+* Fix: Load More now restores the original query variables after rendering
+* Security: Load More only accepts Elementor templates as the theme document, not as the target post
+
+= 2.1.11 =
+* Fix: Fixed Missing Authorization (CVE-2025-32260) that allowed unauthenticated users to render content from draft, private or password protected posts via the Load More (ecsload) AJAX pagination; the client supplied query is now limited to public, published content
+* Fix: Fixed Missing Authorization (CVE-2025-57995) in the admin notice, settings (modules, maps, beta tester) and rollback actions; these now require administrator capabilities and the notice actions require a nonce
+* Fix: Blog widget AJAX (pa_get_posts) and carousel template loading (get_elementor_template_content) now only return published content the user is allowed to view
+* Fix: Carousel template loading returned the latest template instead of the selected one
+* Security: Duplicate post now checks permission on the specific post
+* Security: Escaped slider settings attributes in De Product Tab & Slide and De Product Display widgets
 
 = 2.1.10 =
 * Fix: Fixed vulnerable to Stored Cross-Site Scripting via the plugin's De Product Display widget issue reported by Webbernaut on Wordfence

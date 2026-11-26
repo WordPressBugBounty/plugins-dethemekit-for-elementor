@@ -1620,7 +1620,7 @@ class De_Product_Tabs_Widget extends Widget_Base {
                 <div class="ht-row">
                     <?php
                         if( $proslider == 'yes' ){
-                            echo '<div id="product-slider-' . uniqid() . '" dir="'.$direction.'" class="product-slider rico-slider" data-settings=\'' . wp_json_encode($slider_settings) . '\'>';
+                            echo '<div id="product-slider-' . uniqid() . '" dir="'.esc_attr( $direction ).'" class="product-slider rico-slider" data-settings=\'' . esc_attr( wp_json_encode($slider_settings) ) . '\'>'; // [Security patch 2026-11-24]
                         }
                     ?>
 

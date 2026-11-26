@@ -394,12 +394,22 @@ class Addons_Integration {
      */
     public function get_template_content() {
         
-        $template = $_GET['templateID'];
-        
-        if( ! isset( $template ) ) {
-            return;
+        // [Security patch 2026-11-24] Validate input and only return published templates
+        // (or templates the current user can edit).
+        $template = isset( $_GET['templateID'] ) ? sanitize_text_field( wp_unslash( $_GET['templateID'] ) ) : '';
+
+        if( '' === $template ) {
+            wp_send_json_error();
         }
-        
+
+        $template_id = $this->templateInstance->get_id_by_title( $template );
+        $template_post = $template_id ? get_post( absint( $template_id ) ) : null;
+
+        if ( ! $template_post || 'elementor_library' !== $template_post->post_type
+            || ( ! current_user_can( 'edit_post', $template_post->ID ) && ( 'publish' !== $template_post->post_status || post_password_required( $template_post ) ) ) ) {
+            wp_send_json_error( null, 403 );
+        }
+
         $template_content = $this->templateInstance->get_template_content( $template );
         
         if ( empty ( $template_content ) || ! isset( $template_content ) ) {

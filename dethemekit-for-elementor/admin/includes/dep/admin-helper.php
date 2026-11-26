@@ -174,7 +174,11 @@ class Admin_Helper {
         
         if ( is_null( $post = get_post( $post_id ) ) )
             return;
-        
+
+        // [Security patch 2026-11-24] CVE-2025-0661 hardening: the user must be able to edit this specific post.
+        if ( ! current_user_can( 'edit_post', $post->ID ) )
+            return;
+
         $post = sanitize_post( $post, 'db' );
         
         $duplicated_post_id = self::insert_post( $post );

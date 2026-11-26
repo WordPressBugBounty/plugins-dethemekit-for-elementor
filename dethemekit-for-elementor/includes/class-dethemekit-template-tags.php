@@ -121,11 +121,11 @@ class DethemeKit_Template_Tags {
 		$query = new \WP_Query(
 			array(
 			 'post_type' => 'elementor_library',
-			 'title'     => $handle,
+			 'title'     => $title, // [Security patch 2026-11-24] was undefined $handle, which returned an arbitrary template
 			)
 		   );
 
-		$template_id = $handle;
+		$template_id = $title;
 
 		if ( $query->have_posts() ) {
 			$template_id = isset ( $query->post->ID ) ? $query->post->ID : $handle;
@@ -1020,12 +1020,23 @@ class DethemeKit_Template_Tags {
 			return;
 		}
 
-		$doc_id     = isset( $_POST['page_id'] ) ? sanitize_text_field( $_POST['page_id'] ) : '';
+		$doc_id     = isset( $_POST['page_id'] ) ? absint( $_POST['page_id'] ) : 0;
 		$elem_id    = isset( $_POST['widget_id'] ) ? sanitize_text_field( $_POST['widget_id'] ) : '';
 		$active_cat = isset( $_POST['category'] ) ? sanitize_text_field( $_POST['category'] ) : '';
 
+		// [Security patch 2026-11-24] Only render widgets from documents the requester may view
+		// (published and not password protected, or editable by the current user).
+		$doc_post = get_post( $doc_id );
+		if ( ! $doc_post || ( ! current_user_can( 'edit_post', $doc_id ) && ( 'publish' !== $doc_post->post_status || post_password_required( $doc_post ) ) ) ) {
+			wp_send_json_error( null, 403 );
+		}
+
 		$elementor = Plugin::$instance;
-		$meta      = $elementor->documents->get( $doc_id )->get_elements_data();
+		$document  = $elementor->documents->get( $doc_id );
+		if ( ! $document ) {
+			wp_send_json_error( null, 404 );
+		}
+		$meta      = $document->get_elements_data();
 
 		$widget_data = $this->find_element_recursive( $meta, $elem_id );
 
